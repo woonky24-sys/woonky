@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>심리상담 퀴즈랩</title>
+<meta name="description" content="Beck 인지치료·강화계획·방어기제·상담이론 4문항을 풀고, 비밀번호로 보호된 결과 대시보드에서 전체 응시 결과를 Firebase로 실시간 공유받는 퀴즈 앱입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="appbar">
+    <div class="brand">
+      <div class="mark">🧠</div>
+      <div>
+        <h1>심리상담 퀴즈랩</h1>
+        <div class="sub">인지치료 · 강화계획 · 방어기제 · 상담이론</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button id="tabQuiz" class="active" type="button">✏️ 퀴즈 풀기</button>
+      <button id="tabDash" type="button">🔒 결과 대시보드</button>
+    </div>
+  </header>
+
+  <!-- ===================== QUIZ VIEW ===================== -->
+  <main id="quizView">
+
+    <section id="formSection" class="stack">
+      <div class="card stack">
+        <div class="progress-row">
+          <span id="progressLabel">0 / 5 입력 완료</span>
+          <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+        </div>
+        <div class="field">
+          <label for="nameInput">이름 또는 별명 (결과 대시보드에 표시됩니다)</label>
+          <input type="text" id="nameInput" maxlength="20" placeholder="예: 김상담">
+        </div>
+      </div>
+
+      <div class="card qcard" data-q="1">
+        <div class="qhead"><span class="qtag">문항 01</span><span class="qtype">객관식</span></div>
+        <div class="qtext">다음 중 Beck의 인지치료에서 말하는 <b>'자동적 사고(automatic thoughts)'</b>에 대한 설명으로 가장 적절한 것은?</div>
+        <div class="options" data-name="q1">
+          <label class="opt"><input type="radio" name="q1" value="1">① 개인이 의식적으로 선택하여 반복 훈련한 합리적 신념 체계이다</label>
+          <label class="opt"><input type="radio" name="q1" value="2">② 환경적 사건에 대해 자신도 인식하지 못한 채 표층적으로 떠오르는 생각으로, 어린 시절 형성된 핵심 신념이 자동 적용된 것이다</label>
+          <label class="opt"><input type="radio" name="q1" value="3">③ 원초아의 충동을 자아가 억제하는 과정에서 나타나는 방어적 사고이다</label>
+          <label class="opt"><input type="radio" name="q1" value="4">④ 상담자가 내담자에게 직접 논박을 통해 주입하는 신념이다</label>
+        </div>
+      </div>
+
+      <div class="card qcard" data-q="2">
+        <div class="qhead"><span class="qtag">문항 02</span><span class="qtype">객관식</span></div>
+        <div class="qtext">강화계획 중 <b>'슬롯머신'</b>의 원리로 설명되며, 한번 형성된 행동이 가장 오랫동안 소거되지 않는 것으로 알려진 유형은?</div>
+        <div class="options" data-name="q2">
+          <label class="opt"><input type="radio" name="q2" value="1">① 고정 간격 강화</label>
+          <label class="opt"><input type="radio" name="q2" value="2">② 고정 비율 강화</label>
+          <label class="opt"><input type="radio" name="q2" value="3">③ 변동 간격 강화</label>
+          <label class="opt"><input type="radio" name="q2" value="4">④ 변동 비율 강화</label>
+        </div>
+      </div>
+
+      <div class="card qcard" data-q="3">
+        <div class="qhead"><span class="qtag">문항 03</span><span class="qtype">단답형</span></div>
+        <div class="qtext">정신분석의 방어기제 중 <b>( A )</b>은/는 무의식 영역에서 불쾌한 충동이나 기억을 의식 위로 오르지 못하게 눌러두는 기제이며, <b>( B )</b>은/는 의식 수준에서 고통스러운 현실이나 사실 자체를 인정하지 않고 부정하는 기제이다. 빈칸에 들어갈 방어기제 명칭을 순서대로 쓰시오.</div>
+        <div class="blanks">
+          <div><span class="blank-label">빈칸 A</span><input type="text" id="q3a" placeholder="방어기제 명칭 입력"></div>
+          <div><span class="blank-label">빈칸 B</span><input type="text" id="q3b" placeholder="방어기제 명칭 입력"></div>
+        </div>
+      </div>
+
+      <div class="card qcard" data-q="4">
+        <div class="qhead"><span class="qtag">문항 04</span><span class="qtype">단답형</span></div>
+        <div class="qtext">상담 이론 중 내담자의 과거 문제 원인을 탐색하고 이를 해석하는 역할을 중시하는 이론이 <b>( A )</b>라면, 내담자의 강점과 해결 방법에 초점을 맞추며 내담자를 삶의 전문가로 인정하는 협력자 역할을 강조하는 이론은 <b>( B )</b>이다. 빈칸에 들어갈 상담 이론명을 순서대로 쓰시오.</div>
+        <div class="blanks">
+          <div><span class="blank-label">빈칸 A</span><input type="text" id="q4a" placeholder="상담 이론명 입력"></div>
+          <div><span class="blank-label">빈칸 B</span><input type="text" id="q4b" placeholder="상담 이론명 입력"></div>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div id="formError" class="note error" hidden></div>
+        <button class="primary" id="submitBtn" type="button">채점하고 제출하기</button>
+        <div class="note" id="syncNote"></div>
+      </div>
+    </section>
+
+    <!-- ===================== RESULT ===================== -->
+    <section id="resultSection" class="stack" hidden>
+      <div class="card stack">
+        <h2 style="font-size:1.05rem;">채점 결과</h2>
+        <div class="grade-badge">
+          <div class="grade-letter" id="resGradeLetter">S</div>
+          <div class="grade-info">
+            <div class="title" id="resGradeTitle">등급 이름</div>
+            <div class="score" id="resScore">0 / 4 정답</div>
+            <div class="desc" id="resDesc">설명</div>
+          </div>
+        </div>
+        <div id="resSyncNote" class="note"></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:.95rem;margin-bottom:6px;">문항별 해설</h3>
+        <div id="reviewList"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="ghost" id="retryBtn" type="button">↺ 다시 풀기</button>
+        <button class="ghost" id="goDashFromResult" type="button">🔒 결과 대시보드 보기</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== DASHBOARD VIEW ===================== -->
+  <main id="dashView" hidden>
+    <section id="dashLock" class="card">
+      <div class="lock-wrap">
+        <div class="lock-icon">🔐</div>
+        <div>
+          <h2 style="font-size:1.05rem;">관리자 인증</h2>
+          <p class="lede" style="font-size:.85rem;">결과 대시보드는 4자리 비밀번호로 보호되어 있습니다.</p>
+        </div>
+        <div class="pin-dots" id="pinDots">
+          <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div class="note error" id="pinError" hidden>비밀번호가 올바르지 않습니다. 다시 시도해 주세요.</div>
+        <div class="keypad" id="keypad">
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button class="wide" data-k="clear">지우기</button><button data-k="0">0</button><button class="wide" data-k="back">←</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="dashContent" class="stack" hidden>
+      <div class="card">
+        <div class="dash-header">
+          <div>
+            <h2 style="font-size:1.05rem;">전체 응시 결과</h2>
+            <p class="lede" style="font-size:.82rem;">모든 참여자의 제출 결과가 Firebase Firestore를 통해 실시간으로 반영됩니다.</p>
+          </div>
+          <button class="ghost" id="relockBtn" type="button">🔒 다시 잠그기</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stat-grid">
+          <div class="stat-tile"><span class="label">참여 인원</span><span class="value" id="statTotal">0</span></div>
+          <div class="stat-tile"><span class="label">평균 정답 수</span><span class="value" id="statAvg">0.0</span></div>
+          <div class="stat-tile"><span class="label">S등급(만점) 인원</span><span class="value" id="statPerfect">0</span></div>
+          <div class="stat-tile"><span class="label">최근 제출</span><span class="value" id="statRecent" style="font-size:.95rem;">–</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:.92rem;margin-bottom:12px;">등급 분포</h3>
+        <div id="gradeBars"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:.92rem;margin-bottom:12px;">응시자별 상세 기록</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th>이름</th><th class="num">점수</th><th>등급</th><th>제출 시각</th>
+            </tr></thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="tableEmpty" hidden>아직 제출된 결과가 없습니다.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
