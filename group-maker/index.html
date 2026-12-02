@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>모둠 편성 도우미</title>
+<style>
+/* ===================== 1. 테마 변수 ===================== */
+:root{
+  --bg:#eef2f8; --panel:#fff; --text:#1b2333; --muted:#5d6b82; --line:#d3daea;
+  --accent:#2f6fec; --accent-weak:#e5edfe; --accent-text:#fff;
+  --chip:#fff; --chip-text:#111827; --chip-line:#b6c1d8;
+  --sel:#ff8a00; --lock:#7a4dd8; --lock-weak:#efe7ff; --danger:#d63c3c; --danger-weak:#fde8e8;
+  --today:#e07b00; --today-weak:#fff1df;
+  --board:#24503a; --board-text:#fff; --card:#fff;
+  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+}
+:root.hc{
+  --bg:#000; --panel:#0d0d0d; --text:#fff; --muted:#e6e6e6; --line:#fff;
+  --accent:#ffd400; --accent-weak:#2e2600; --accent-text:#000;
+  --chip:#000; --chip-text:#ffe600; --chip-line:#fff;
+  --sel:#00e5ff; --lock:#ff7bff; --lock-weak:#2a0a2a; --danger:#ff5c5c; --danger-weak:#2a0000;
+  --today:#ff9d2e; --today-weak:#2a1600;
+  --board:#000; --board-text:#fff; --card:#000;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not(.hc){--bg:#0f141c; --panel:#18202b; --text:#eef2f8; --muted:#a9b4c6; --line:#334055; --accent:#5b8ff9; --accent-weak:#1d2a44; --accent-text:#fff; --chip:#0f141c; --chip-text:#fff; --chip-line:#4a5a75; --lock-weak:#2a1f45; --danger-weak:#3a1a1a; --today-weak:#3a2a12; --card:#18202b;}}
+:root[data-theme="dark"]:not(.hc){--bg:#0f141c; --panel:#18202b; --text:#eef2f8; --muted:#a9b4c6; --line:#334055; --accent:#5b8ff9; --accent-weak:#1d2a44; --accent-text:#fff; --chip:#0f141c; --chip-text:#fff; --chip-line:#4a5a75; --lock-weak:#2a1f45; --danger-weak:#3a1a1a; --today-weak:#3a2a12; --card:#18202b;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font)}
+body{min-height:100vh;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* ===================== 2. 상단 바 / 학급 탭 ===================== */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.topbar h1{font-size:1.15rem;margin:0 8px 0 0;white-space:nowrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.tab{border:2px solid var(--line);background:transparent;border-radius:10px;padding:8px 14px;font-weight:700;min-height:44px}
+.tab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.btn{border:2px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:800}
+.btn.big{width:100%;font-size:1.2rem;padding:14px}
+.btn.ghost{border-style:dashed}
+.btn:disabled{opacity:.4;cursor:default}
+.top-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ===================== 3. 레이아웃 ===================== */
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto}
+.panel h2{font-size:1rem;margin:4px 0 10px;display:flex;align-items:center;gap:6px}
+.panel section+section{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.field label,.lbl{font-size:.85rem;color:var(--muted);font-weight:600}
+.inp{border:2px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:44px;width:100%;font-size:1.05rem}
+.inp:focus{outline:none;border-color:var(--accent)}
+.seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:9px 6px;white-space:nowrap;min-height:44px;font-weight:700;font-size:.95rem}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button.on{background:var(--accent);color:var(--accent-text)}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:1.5rem;font-weight:800}
+.stepper input{width:76px;text-align:center;font-size:1.4rem;font-weight:800}
+.stats{background:var(--accent-weak);border-radius:12px;padding:10px 12px;font-size:.95rem;line-height:1.55;margin-top:10px}
+.stats b{font-size:1.1rem}
+.numgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;margin-top:8px}
+.num{min-height:44px;border:2px solid var(--line);background:var(--bg);border-radius:8px;font-weight:800;font-size:1rem;-webkit-user-select:none;user-select:none}
+.num.absent{background:var(--danger-weak);border-color:var(--danger);color:var(--danger);text-decoration:line-through}
+.num.today{background:var(--today-weak);border-color:var(--today);color:var(--today)}
+.legend{font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}
+
+/* ===================== 4. 툴바 ===================== */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}
+.toolbar .seg{min-width:330px}
+.hint{flex-basis:100%;font-size:.88rem;color:var(--muted);margin:2px 2px 0}
+
+/* ===================== 5. 교실 배치판 ===================== */
+.room{display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.room-title{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
+.room-title h2{margin:0;font-size:1.4rem}
+.room-title span{color:var(--muted);font-weight:600}
+.blackboard{background:var(--board);color:var(--board-text);border:6px solid #8a6a3f;border-radius:10px;text-align:center;padding:10px;font-weight:800;font-size:1.3rem;letter-spacing:.3em;width:min(70%,720px);margin:0 auto}
+:root.hc .blackboard{border-color:#fff}
+.grid{display:grid;gap:14px}
+.card{--gcol:#2f6fec;background:var(--card);border:3px solid var(--gcol);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:120px;transition:box-shadow .15s}
+:root.hc .card{--gcol:#ffd400 !important}
+.card header{background:var(--gcol);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:6px 12px}
+:root.hc .card header{color:#000}
+.gname{font-size:clamp(1.15rem,1.9vw,1.9rem);font-weight:900}
+.count{font-weight:700;font-size:1rem;opacity:.95}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px;justify-content:center;align-content:center;flex:1}
+.chip{position:relative;min-width:2.1em;border:3px solid var(--chip-line);background:var(--chip);color:var(--chip-text);border-radius:12px;padding:.06em .25em;font-size:clamp(1.6rem,2.7vw,3.1rem);font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .12s}
+.chip.sel{border-color:var(--sel);box-shadow:0 0 0 4px var(--sel);transform:scale(1.08)}
+.chip.locked{border-color:var(--lock);background:var(--lock-weak);border-style:dashed}
+.chip .lk{position:absolute;top:-.55em;right:-.45em;font-size:.42em;background:var(--lock);color:#fff;border-radius:999px;padding:.15em .3em;line-height:1}
+.chip.dragging{opacity:.3}
+.chip.drop,.card.drop{box-shadow:0 0 0 5px var(--sel)}
+.drag-ghost{position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-50%) scale(1.15);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.placeholder{border:3px dashed transparent}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:50px 10px;font-size:1.15rem;line-height:1.7}
+.tray{border:2px dashed var(--today);border-radius:14px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:62px}
+.tray .lbl{color:var(--today);font-size:1rem;margin-right:4px}
+.tray .chip{font-size:clamp(1.2rem,1.8vw,2rem);border-color:var(--today);color:var(--today);background:var(--today-weak)}
+.tray .none{color:var(--muted);font-size:.9rem}
+.tray.drop{box-shadow:0 0 0 5px var(--sel)}
+.room.teacher .blackboard{order:3}
+.room.teacher .tray{order:4}
+@keyframes deal{from{opacity:0;transform:translateY(-14px) scale(.6)}to{opacity:1;transform:none}}
+.chip.deal{animation:deal .35s both}
+
+/* ===================== 6. 투사(전체 화면) 모드 ===================== */
+body.present .topbar,body.present .panel{display:none}
+body.present .layout{grid-template-columns:1fr;padding:10px}
+body.present .room{border:none;padding:6px 10px}
+body.present .chip{font-size:clamp(2rem,3.9vw,5rem)}
+body.present .gname{font-size:clamp(1.4rem,2.4vw,2.6rem)}
+body.present .hint{display:none}
+.present-exit{display:none;position:fixed;right:12px;bottom:12px;z-index:50}
+body.present .present-exit{display:flex;gap:6px}
+
+.dlg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg[hidden]{display:none}
+.dlg form{background:var(--panel);color:var(--text);border:2px solid var(--line);border-radius:16px;padding:20px;width:min(420px,100%);display:flex;flex-direction:column;gap:14px}
+.dlg p{margin:0;font-weight:700;font-size:1.1rem;line-height:1.5}
+.dlg .row{justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;z-index:1000;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+:root.hc #toast{background:#ffd400;color:#000}
+
+/* ===================== 7. 반응형 ===================== */
+@media (max-width:960px){
+  .layout{grid-template-columns:1fr}
+  .panel{position:static;max-height:none}
+  .toolbar .seg{min-width:0;flex-basis:100%}
+}
+@media (max-width:600px){
+  .layout{padding:10px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .placeholder{display:none}
+  .blackboard{width:100%;letter-spacing:.1em}
+}
+
+/* ===================== 8. 인쇄 전용 (흑백 선명) ===================== */
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  html,body{background:#fff !important;color:#000 !important}
+  .topbar,.panel,.toolbar,.present-exit,#toast{display:none !important}
+  .layout{display:block;padding:0}
+  .room{border:none !important;padding:0;background:#fff !important;gap:10px}
+  .room-title span,.room-title h2{color:#000 !important}
+  .blackboard{background:#fff !important;color:#000 !important;border:3px solid #000 !important}
+  .card{background:#fff !important;border:2.5px solid #000 !important;break-inside:avoid;box-shadow:none !important}
+  .card header{background:#fff !important;color:#000 !important;border-bottom:2px solid #000}
+  .chip{background:#fff !important;color:#000 !important;border:2px solid #000 !important;box-shadow:none !important;transform:none !important;font-size:26pt;animation:none !important}
+  .chip .lk{display:none}
+  .tray{border:2px solid #000 !important}
+  .tray .lbl,.tray .chip{color:#000 !important;background:#fff !important}
+  .tray.empty-tray{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <h1>👥 모둠 편성</h1>
+  <nav class="tabs" id="tabs" aria-label="학급 선택"></nav>
+  <div class="top-actions">
+    <button class="btn ghost" id="addClass">＋ 학급</button>
+    <button class="btn" id="renameClass">이름 변경</button>
+    <button class="btn" id="delClass">삭제</button>
+    <button class="btn" id="themeBtn">🌓 고대비</button>
+    <button class="btn" id="printBtn">🖨 인쇄</button>
+    <button class="btn primary" id="fsBtn">⛶ 칠판 투사</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ========== 설정 패널 ========== -->
+  <aside class="panel" id="panel">
+    <section>
+      <h2>① 인원 설정</h2>
+      <div class="row">
+        <div class="field"><label for="start">시작 번호</label><input class="inp" id="start" type="number" inputmode="numeric" min="1"></div>
+        <span style="padding-top:20px">~</span>
+        <div class="field"><label for="end">끝 번호</label><input class="inp" id="end" type="number" inputmode="numeric" min="1"></div>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label for="absentInput">결번(전출생) — 쉼표·공백 구분, 범위 가능 (예: 4, 15, 27 또는 30-32)</label>
+        <div class="row"><input class="inp" id="absentInput" style="flex:1" placeholder="예: 4, 15, 27"><button class="btn" id="absentApply">적용</button></div>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:space-between">
+        <span class="lbl">번호표 터치 시</span>
+        <div class="seg" id="gridModeSeg" style="flex:1;max-width:230px">
+          <button data-gm="absent" class="on">결번 지정</button><button data-gm="today">오늘 결석</button>
+        </div>
+      </div>
+      <div class="numgrid" id="numGrid"></div>
+      <div class="legend"><i style="background:var(--danger)"></i>결번 <i style="background:var(--today)"></i>오늘 결석</div>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section>
+      <h2>② 모둠 구성</h2>
+      <div class="row" style="justify-content:space-between">
+        <span class="lbl">모둠 수</span>
+        <div class="stepper"><button id="gMinus" aria-label="모둠 수 줄이기">−</button><input class="inp" id="groups" type="number" inputmode="numeric" min="1"><button id="gPlus" aria-label="모둠 수 늘리기">＋</button></div>
+      </div>
+      <div class="lbl" style="margin:12px 0 6px">배정 방식</div>
+      <div class="seg" id="methodSeg"><button data-method="random">🎲 완전 랜덤</button><button data-method="zigzag">↔ 번호순 S자</button></div>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="cols">가로 모둠 수(열)</label>
+          <select class="inp" id="cols"><option value="auto">자동</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+        <div class="field"><span class="lbl">보는 시점</span>
+          <div class="seg" id="viewSeg"><button data-view="student" title="칠판이 위쪽">학생</button><button data-view="teacher" title="칠판이 아래쪽(뒤에서 보기)">교사</button></div></div>
+      </div>
+      <button class="btn primary big" id="assignBtn" style="margin-top:16px">✨ 모둠 배정하기</button>
+    </section>
+  </aside>
+
+  <!-- ========== 배치판 ========== -->
+  <main>
+    <div class="toolbar">
+      <div class="seg" id="modeSeg">
+        <button data-mode="swap" class="on">🔁 맞바꾸기</button><button data-mode="lock">🔒 고정</button><button data-mode="absent">🚫 오늘 결석</button>
+      </div>
+      <button class="btn" id="redrawBtn">🔄 재추첨(고정 유지)</button>
+      <button class="btn" id="unlockBtn">고정 모두 해제</button>
+      <button class="btn" id="undoBtn">↶ 되돌리기</button>
+      <p class="hint" id="hint"></p>
+    </div>
+
+    <div class="room" id="room">
+      <div class="room-title"><h2 id="roomTitle"></h2><span id="roomSub"></span></div>
+      <div class="blackboard">칠 판 · 교 탁</div>
+      <div class="grid" id="grid"></div>
+      <div class="tray" id="tray"></div>
+    </div>
+  </main>
+</div>
+
+<div class="present-exit">
+  <button class="btn" id="undoBtn2">↶</button>
+  <button class="btn" id="themeBtn2">🌓</button>
+  <button class="btn primary" id="exitPresent">✕ 투사 종료</button>
+</div>
+<div class="dlg" id="dlg" hidden><form id="dlgForm"><p id="dlgMsg"></p><input class="inp" id="dlgInput" autocomplete="off"><div class="row"><button type="button" class="btn" id="dlgCancel">취소</button><button type="submit" class="btn primary" id="dlgOk">확인</button></div></form></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   1. 저장소 (localStorage)
+   ============================================================ */
+const KEY = 'moduMaker.v1';
+const defClass = () => ({
+  start: 1, end: 30, absent: [], groups: 6, method: 'random', cols: 'auto', view: 'student',
+  result: null,      // [[번호...], [번호...]]  모둠별 배정
+  locked: [],        // 고정된 번호
+  today: [],         // 오늘 결석(임시 제외)
+  todayFrom: {}      // 결석 처리 전 소속 모둠 (복귀용)
+});
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.classes && s.order && s.order.length){
+      s.order = s.order.filter(n => s.classes[n]);
+      for (const n of s.order) s.classes[n] = Object.assign(defClass(), s.classes[n]);
+      if (!s.classes[s.current]) s.current = s.order[0];
+      return s;
+    }
+  }catch(e){}
+  return { current:'2-1', order:['2-1','2-2','2-3'], theme:'normal',
+           classes:{ '2-1':defClass(), '2-2':defClass(), '2-3':defClass() } };
+}
+let store = load();
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){} }
+const C = () => store.classes[store.current];
+
+/* 되돌리기 기록 (세션 메모리) */
+let hist = [];
+function pushHist(){ hist.push(JSON.stringify(C())); if (hist.length > 40) hist.shift(); }
+function undo(){
+  if (!hist.length) return toast('되돌릴 작업이 없습니다');
+  store.classes[store.current] = JSON.parse(hist.pop());
+  selected = null; commit(); toast('이전 상태로 되돌렸습니다');
+}
+
+/* ============================================================
+   2. 인원 계산 & 유틸
+   ============================================================ */
+const range = c => { const a=[]; for(let i=c.start;i<=c.end;i++) a.push(i); return a; };
+const enrolled = c => { const ab=new Set(c.absent); return range(c).filter(n=>!ab.has(n)); };
+const presentList = c => { const t=new Set(c.today); return enrolled(c).filter(n=>!t.has(n)); };
+const asc = (a,b) => a-b;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function smallestIdx(groups){
+  const min = Math.min(...groups.map(g=>g.length));
+  const cand = groups.map((g,i)=>g.length===min?i:-1).filter(i=>i>=0);
+  return cand[Math.floor(Math.random()*cand.length)];
+}
+function parseNums(str){
+  const out = new Set();
+  String(str).split(/[\s,，、;]+/).forEach(tok=>{
+    if(!tok) return;
+    const m = tok.match(/^(\d+)[-~](\d+)$/);
+    if (m){ let a=+m[1], b=+m[2]; if(a>b)[a,b]=[b,a]; for(let i=a;i<=b && i-a<=200;i++) out.add(i); }
+    else if (/^\d+$/.test(tok)) out.add(+tok);
+  });
+  return [...out].sort(asc);
+}
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const className = n => /반$/.test(n) ? n : n + '반';
+
+/* ============================================================
+   3. 모둠 배정 로직
+   - 인원 차이 최대 1명 (목표 인원 target 계산)
+   - keepLocks=true 이면 고정 번호는 현재 모둠에 남기고 나머지만 재배정
+   ============================================================ */
+function assign(c, keepLocks){
+  const people = presentList(c), g = c.groups;
+  const groups = Array.from({length:g}, () => []);
+  const pset = new Set(people);
+  if (keepLocks && c.result && c.result.length === g){
+    const lk = new Set(c.locked);
+    c.result.forEach((grp,gi) => grp.forEach(n => { if (lk.has(n) && pset.has(n)) groups[gi].push(n); }));
+  }
+  const placed = new Set(groups.flat());
+  const rest = people.filter(n => !placed.has(n));
+
+  // 목표 인원: base명 또는 base+1명. +1 자리는 고정 인원이 많은 모둠부터
+  const n = people.length, base = Math.floor(n/g), extra = n % g;
+  const idx = [...Array(g).keys()];
+  if (c.method === 'random') shuffle(idx);
+  idx.sort((a,b) => groups[b].length - groups[a].length);   // 안정 정렬
+  const target = Array(g).fill(base);
+  idx.slice(0, extra).forEach(i => target[i]++);
+
+  if (c.method === 'random'){
+    shuffle(rest);
+    const slots = [];
+    groups.forEach((grp,gi) => { for(let k=grp.length;k<target[gi];k++) slots.push(gi); });
+    rest.forEach((num,i) => groups[i < slots.length ? slots[i] : smallestIdx(groups)].push(num));
+  } else {
+    // 번호순 S자: 1→N모둠, N→1모둠, 1→N ... (가득 찬 모둠은 건너뜀)
+    rest.sort(asc);
+    const seq = [...idx.keys()].sort(asc);
+    const cycle = seq.concat([...seq].reverse());
+    let p = 0;
+    rest.forEach(num => {
+      let tries = 0;
+      while (tries < cycle.length && groups[cycle[p % cycle.length]].length >= target[cycle[p % cycle.length]]){ p++; tries++; }
+      const gi = tries < cycle.length ? cycle[p % cycle.length] : smallestIdx(groups);
+      groups[gi].push(num); p++;
+    });
+  }
+  groups.forEach(grp => grp.sort(asc));
+  return groups;
+}
+
+/* 설정 변경 후 결과 정리: 빠진 번호 제거, 새로 생긴 번호는 가장 작은 모둠에 */
+function reconcile(c){
+  if (!c.result) return;
+  if (c.result.length !== c.groups){ c.result = null; c.locked = []; return; }
+  const ppl = new Set(presentList(c));
+  c.result = c.result.map(g => g.filter(n => ppl.has(n)));
+  const inRes = new Set(c.result.flat());
+  [...ppl].filter(n => !inRes.has(n)).forEach(n => { const gi = smallestIdx(c.result); c.result[gi].push(n); c.result[gi].sort(asc); });
+  c.locked = c.locked.filter(n => ppl.has(n));
+}
+function clampGroups(c){
+  const max = Math.max(1, Math.min(30, presentList(c).length));
+  c.groups = Math.min(Math.max(1, c.groups|0 || 1), max);
+}
+
+/* ============================================================
+   4. 조작 함수 (맞바꾸기 / 이동 / 고정 / 결석)
+   ============================================================ */
+function locate(num){
+  const r = C().result || [];
+  for (let gi=0; gi<r.length; gi++){ const k = r[gi].indexOf(num); if (k >= 0) return [gi,k]; }
+  return null;
+}
+function swap(a, b){
+  const la = locate(a), lb = locate(b); if (!la || !lb) return;
+  const r = C().result;
+  if (la[0] === lb[0]) return toast('같은 모둠입니다');
+  pushHist();
+  r[la[0]][la[1]] = b; r[lb[0]][lb[1]] = a;
+  r[la[0]].sort(asc); r[lb[0]].sort(asc);
+  commit(); toast(`${a}번 ↔ ${b}번 자리 교환`);
+}
+function moveTo(num, gi){
+  const l = locate(num); if (!l || l[0] === gi) return;
+  pushHist();
+  const r = C().result;
+  r[l[0]].splice(l[1],1); r[gi].push(num); r[gi].sort(asc);
+  commit(); toast(`${num}번 → ${gi+1}모둠 이동`);
+}
+function toggleLock(num){
+  const c = C(); pushHist();
+  c.locked = c.locked.includes(num) ? c.locked.filter(x=>x!==num) : [...c.locked, num];
+  commit();
+}
+function setToday(num, on){
+  const c = C(); pushHist();
+  if (on){
+    if (!c.today.includes(num)) c.today.push(num);
+    const l = locate(num);
+    if (l){ c.todayFrom[num] = l[0]; c.result[l[0]].splice(l[1],1); }
+    c.locked = c.locked.filter(x => x !== num);
+  } else {
+    c.today = c.today.filter(x => x !== num);
+    if (c.result){
+      let gi = c.todayFrom[num];
+      if (!(gi >= 0 && gi < c.result.length)) gi = smallestIdx(c.result);
+      c.result[gi].push(num); c.result[gi].sort(asc);
+    }
+    delete c.todayFrom[num];
+  }
+  c.today.sort(asc);
+  const before = c.groups; clampGroups(c);
+  if (before !== c.groups && c.result) c.result = assign(c, false);
+  commit();
+}
+function freshAssign(){
+  const c = C();
+  if (!presentList(c).length) return toast('참여 인원이 없습니다');
+  pushHist(); clampGroups(c);
+  c.locked = []; c.result = assign(c, false); selected = null;
+  commit(true); toast(`${presentList(c).length}명을 ${c.groups}개 모둠으로 배정했습니다`);
+}
+function redraw(){
+  const c = C();
+  if (!c.result) return freshAssign();
+  pushHist();
+  c.result = assign(c, true); selected = null;
+  commit(true);
+  toast(c.locked.length ? `고정 ${c.locked.length}명 유지, 나머지 재배정` : '전체 재추첨 완료');
+}
+
+/* ============================================================
+   5. 렌더링
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const el = {
+  tabs:$('#tabs'), start:$('#start'), end:$('#end'), absentInput:$('#absentInput'), numGrid:$('#numGrid'),
+  stats:$('#stats'), groups:$('#groups'), cols:$('#cols'), grid:$('#grid'), tray:$('#tray'), room:$('#room'),
+  roomTitle:$('#roomTitle'), roomSub:$('#roomSub'), hint:$('#hint')
+};
+let selected = null, mode = 'swap', gridMode = 'absent';
+const PALETTE = ['#2f6fec','#d9480f','#1f8f5a','#8a3fd1','#a86b00','#0b8aa3','#c2255c','#4b5b78','#5f7a00','#9c4a12'];
+const HINTS = {
+  swap:'번호 두 개를 차례로 터치하면 자리를 맞바꿉니다 · 번호 선택 후 다른 모둠 빈 곳을 터치하면 이동 · 끌어다 놓기도 가능',
+  lock:'터치한 번호가 🔒 고정됩니다. [재추첨]을 눌러도 고정된 번호는 현재 모둠에 남습니다.',
+  absent:'터치한 번호를 오늘 결석으로 뺍니다. 아래 결석 칸의 번호를 터치하면 원래 모둠으로 돌아옵니다.'
+};
+function autoCols(g){ if(g<=3) return g; if(g===4) return 2; if(g<=6) return 3; if(g<=8) return 4; if(g===9) return 3; if(g<=10) return 5; return 4; }
+
+function renderTabs(){
+  el.tabs.innerHTML = store.order.map(n =>
+    `<button class="tab ${n===store.current?'on':''}" data-name="${esc(n)}">${esc(className(n))}</button>`).join('');
+}
+function renderSettings(){
+  const c = C();
+  el.start.value = c.start; el.end.value = c.end; el.groups.value = c.groups; el.cols.value = String(c.cols);
+  el.absentInput.value = c.absent.join(', ');
+  document.querySelectorAll('#methodSeg button').forEach(b => b.classList.toggle('on', b.dataset.method === c.method));
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.view === c.view));
+  const ab = new Set(c.absent), td = new Set(c.today);
+  el.numGrid.innerHTML = range(c).map(n =>
+    `<button class="num ${ab.has(n)?'absent':''} ${td.has(n)?'today':''}" data-n="${n}">${n}</button>`).join('');
+
+  const total = c.end - c.start + 1, enr = enrolled(c).length, pres = presentList(c).length;
+  const base = Math.floor(pres / c.groups), extra = pres % c.groups;
+  let html = `총 <b>${total}</b>번 중 결번 <b>${c.absent.length}</b>명 제외 → 실제 참여 <b>${enr}</b>명`;
+  if (c.today.length) html += `<br>오늘 결석 <b>${c.today.length}</b>명 → 오늘 참여 <b>${pres}</b>명`;
+  if (pres) html += `<br>${c.groups}모둠 → ` + (extra
+      ? `<b>${base+1}</b>명×${extra}, <b>${base}</b>명×${c.groups-extra}`
+      : `모둠당 <b>${base}</b>명`);
+  el.stats.innerHTML = html;
+}
+function renderBoard(animate){
+  const c = C();
+  const cols = c.cols === 'auto' ? autoCols(c.groups) : Math.min(+c.cols, c.groups);
+  el.grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
+  el.room.classList.toggle('teacher', c.view === 'teacher');
+  const d = new Date();
+  el.roomTitle.textContent = `${className(store.current)} 모둠 배치`;
+  el.roomSub.textContent = `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} · ${presentList(c).length}명 · ${c.groups}모둠`;
+
+  if (!c.result){
+    el.grid.innerHTML = `<div class="empty">왼쪽에서 번호 범위와 모둠 수를 정한 뒤<br><b>[✨ 모둠 배정하기]</b>를 눌러 주세요.</div>`;
+  } else {
+    // 교사 시점: 배치를 180° 회전 (빈 칸 채워서 뒤집기)
+    let order = c.result.map((_, i) => i);
+    if (c.view === 'teacher'){
+      while (order.length % cols) order.push(null);
+      order.reverse();
+    }
+    const lk = new Set(c.locked);
+    let k = 0;
+    el.grid.innerHTML = order.map(gi => {
+      if (gi === null) return `<div class="placeholder"></div>`;
+      const grp = c.result[gi];
+      const chips = grp.map(n => `<button type="button" class="chip ${selected===n?'sel':''} ${lk.has(n)?'locked':''} ${animate?'deal':''}"
+          data-n="${n}" ${animate?`style="animation-delay:${(k++)*25}ms"`:''} aria-label="${n}번">${n}${lk.has(n)?'<span class="lk">🔒</span>':''}</button>`).join('');
+      return `<section class="card" data-g="${gi}" style="--gcol:${PALETTE[gi % PALETTE.length]}">
+        <header><span class="gname">${gi+1}모둠</span><span class="count">${grp.length}명</span></header>
+        <div class="chips">${chips}</div></section>`;
+    }).join('');
+  }
+  el.tray.classList.toggle('empty-tray', !c.today.length);
+  el.tray.innerHTML = `<span class="lbl">🚫 오늘 결석</span>` + (c.today.length
+    ? c.today.map(n => `<button type="button" class="chip" data-n="${n}" aria-label="${n}번 출석 처리">${n}</button>`).join('')
+    : `<span class="none">없음 (결석 모드에서 번호를 터치하거나 이곳으로 끌어다 놓기)</span>`);
+}
+function renderMode(){
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  document.querySelectorAll('#gridModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.gm === gridMode));
+  el.hint.textContent = HINTS[mode];
+  $('#undoBtn').disabled = !hist.length;
+}
+function renderAll(animate){
+  document.documentElement.classList.toggle('hc', store.theme === 'contrast');
+  renderTabs(); renderSettings(); renderBoard(animate); renderMode();
+}
+function commit(animate){ save(); renderAll(animate); }
+
+/* 페이지 내 대화창: ask('질문', {input:true, value:'기본값'}) → Promise<문자열|true|null> */
+function ask(msg, opt = {}){
+  return new Promise(resolve => {
+    const d = $('#dlg'), inp = $('#dlgInput'), form = $('#dlgForm');
+    $('#dlgMsg').textContent = msg;
+    inp.hidden = !opt.input; inp.value = opt.value || '';
+    $('#dlgOk').textContent = opt.ok || '확인';
+    d.hidden = false;
+    setTimeout(() => (opt.input ? inp : $('#dlgOk')).focus(), 30);
+    const done = v => { d.hidden = true; form.onsubmit = null; $('#dlgCancel').onclick = null; resolve(v); };
+    form.onsubmit = e => { e.preventDefault(); done(opt.input ? inp.value.trim() : true); };
+    $('#dlgCancel').onclick = () => done(null);
+  });
+}
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ============================================================
+   6. 이벤트 — 설정 패널
+   ============================================================ */
+function applyRange(){
+  const c = C();
+  let s = parseInt(el.start.value), e = parseInt(el.end.value);
+  if (!Number.isFinite(s) || s < 1) s = 1;
+  if (!Number.isFinite(e) || e < s) e = s;
+  if (e - s > 98){ e = s + 98; toast('최대 99명까지 설정할 수 있습니다'); }
+  if (s === c.start && e === c.end) return renderSettings();
+  pushHist();
+  c.start = s; c.end = e;
+  c.absent = c.absent.filter(n => n >= s && n <= e);
+  c.today  = c.today.filter(n => n >= s && n <= e);
+  clampGroups(c); reconcile(c); commit();
+}
+el.start.addEventListener('change', applyRange);
+el.end.addEventListener('change', applyRange);
+
+function applyAbsent(){
+  const c = C(); pushHist();
+  c.absent = parseNums(el.absentInput.value).filter(n => n >= c.start && n <= c.end);
+  c.today = c.today.filter(n => !c.absent.includes(n));
+  clampGroups(c); reconcile(c); commit();
+  toast(`결번 ${c.absent.length}명 적용`);
+}
+$('#absentApply').addEventListener('click', applyAbsent);
+el.absentInput.addEventListener('keydown', e => { if (e.key === 'Enter') applyAbsent(); });
+
+el.numGrid.addEventListener('click', e => {
+  const b = e.target.closest('.num'); if (!b) return;
+  const n = +b.dataset.n, c = C();
+  if (gridMode === 'today'){
+    if (c.absent.includes(n)) return toast('결번은 오늘 결석으로 지정할 수 없습니다');
+    return setToday(n, !c.today.includes(n));
+  }
+  pushHist();
+  c.absent = c.absent.includes(n) ? c.absent.filter(x => x !== n) : [...c.absent, n].sort(asc);
+  c.today = c.today.filter(x => x !== n);
+  clampGroups(c); reconcile(c); commit();
+});
+$('#gridModeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ gridMode = b.dataset.gm; renderMode(); } });
+
+function setGroups(v){
+  const c = C(); const before = c.groups;
+  c.groups = v; clampGroups(c);
+  if (c.groups === before){ renderSettings(); if (v !== before) toast(`모둠 수는 1~${Math.max(1, Math.min(30, presentList(c).length))} 사이로 정할 수 있습니다`); return; }
+  const tmp = c.groups; c.groups = before; pushHist(); c.groups = tmp;
+  if (c.result){ c.locked = []; c.result = assign(c, false); commit(true); toast(`${c.groups}모둠으로 다시 배정했습니다`); }
+  else commit();
+}
+$('#gMinus').addEventListener('click', () => setGroups(C().groups - 1));
+$('#gPlus').addEventListener('click', () => setGroups(C().groups + 1));
+el.groups.addEventListener('change', () => setGroups(parseInt(el.groups.value) || 1));
+
+$('#methodSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  C().method = b.dataset.method; commit();
+  if (C().result) toast('다음 배정(배정하기·재추첨)부터 적용됩니다');
+});
+el.cols.addEventListener('change', () => { C().cols = el.cols.value; commit(); });
+$('#viewSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ C().view = b.dataset.view; commit(); } });
+$('#assignBtn').addEventListener('click', freshAssign);
+
+/* ============================================================
+   7. 이벤트 — 툴바 / 학급 탭 / 상단
+   ============================================================ */
+$('#modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mode = b.dataset.mode; selected = null; renderBoard(); renderMode();
+});
+$('#redrawBtn').addEventListener('click', redraw);
+$('#unlockBtn').addEventListener('click', () => {
+  if (!C().locked.length) return toast('고정된 번호가 없습니다');
+  pushHist(); C().locked = []; commit(); toast('고정을 모두 해제했습니다');
+});
+$('#undoBtn').addEventListener('click', undo);
+$('#undoBtn2').addEventListener('click', undo);
+
+el.tabs.addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b || b.dataset.name === store.current) return;
+  store.current = b.dataset.name; hist = []; selected = null; commit();
+  toast(`${className(store.current)} 불러옴`);
+});
+$('#addClass').addEventListener('click', async () => {
+  const name = await ask('새 학급 이름을 입력하세요 (예: 2-4)', { input:true, ok:'추가' });
+  if (!name) return;
+  if (store.classes[name]) return toast('이미 있는 학급 이름입니다');
+  const cur = C();
+  store.classes[name] = Object.assign(defClass(), { start:cur.start, end:cur.end, groups:cur.groups, method:cur.method, cols:cur.cols, view:cur.view });
+  store.order.push(name); store.current = name; hist = []; commit();
+  toast(`${className(name)} 추가 (현재 학급 설정 복사)`);
+});
+$('#renameClass').addEventListener('click', async () => {
+  const old = store.current;
+  const name = await ask('학급 이름 변경', { input:true, value:old, ok:'변경' });
+  if (!name || name === old) return;
+  if (store.classes[name]) return toast('이미 있는 학급 이름입니다');
+  store.classes[name] = store.classes[old]; delete store.classes[old];
+  store.order[store.order.indexOf(old)] = name; store.current = name; commit();
+});
+$('#delClass').addEventListener('click', async () => {
+  if (store.order.length <= 1) return toast('마지막 학급은 삭제할 수 없습니다');
+  if (!(await ask(`${className(store.current)}의 설정과 모둠 결과를 삭제할까요?`, { ok:'삭제' }))) return;
+  delete store.classes[store.current];
+  store.order = store.order.filter(n => n !== store.current);
+  store.current = store.order[0]; hist = []; commit();
+});
+
+function toggleTheme(){ store.theme = store.theme === 'contrast' ? 'normal' : 'contrast'; commit(); }
+$('#themeBtn').addEventListener('click', toggleTheme);
+$('#themeBtn2').addEventListener('click', toggleTheme);
+$('#printBtn').addEventListener('click', () => {
+  selected = null; renderBoard();
+  try { window.print(); } catch(e) {}
+  if (window.self !== window.top) toast('인쇄 창이 뜨지 않으면 내려받은 HTML 파일을 열어 인쇄해 주세요');
+});
+
+/* 전체 화면(칠판 투사) — iPad Safari는 webkit 접두사, 미지원 기기는 투사 레이아웃만 적용 */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+$('#fsBtn').addEventListener('click', () => {
+  document.body.classList.add('present');
+  const r = document.documentElement, fn = r.requestFullscreen || r.webkitRequestFullscreen;
+  if (fn){ try{ const p = fn.call(r); if (p && p.catch) p.catch(()=>{}); }catch(e){} }
+});
+$('#exitPresent').addEventListener('click', () => {
+  document.body.classList.remove('present');
+  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+});
+['fullscreenchange','webkitfullscreenchange'].forEach(ev =>
+  document.addEventListener(ev, () => { if (!fsEl()) document.body.classList.remove('present'); }));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#dlg').hidden){ $('#dlgCancel').click(); return; }
+  if (e.key === 'Escape' && selected !== null){ selected = null; renderBoard(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|SELECT/.test(document.activeElement.tagName)){ e.preventDefault(); undo(); }
+});
+
+/* ============================================================
+   8. 배치판 터치/마우스 — 탭(선택·맞바꾸기), 끌어다 놓기
+   ============================================================ */
+let drag = null, suppressUntil = 0;
+
+function dropTarget(x, y){
+  const t = document.elementFromPoint(x, y); if (!t) return null;
+  if (t.closest('#tray')) return { type:'tray', el:el.tray };
+  const chip = t.closest('#grid .chip');
+  if (chip && +chip.dataset.n !== drag.num) return { type:'chip', n:+chip.dataset.n, el:chip };
+  const card = t.closest('#grid .card');
+  if (card) return { type:'card', g:+card.dataset.g, el:card };
+  return null;
+}
+function clearDrop(){ document.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); }
+
+el.grid.addEventListener('pointerdown', e => {
+  if (mode !== 'swap' || e.button > 0) return;
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  drag = { num:+chip.dataset.n, x:e.clientX, y:e.clientY, src:chip, ghost:null };
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.ghost){
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
+    const g = drag.src.cloneNode(true);
+    g.classList.remove('sel','deal'); g.classList.add('drag-ghost'); g.style.animationDelay = '';
+    document.body.appendChild(g); drag.ghost = g; drag.src.classList.add('dragging');
+    if (selected !== null){ selected = null; document.querySelectorAll('.chip.sel').forEach(x => x.classList.remove('sel')); }
+  }
+  e.preventDefault();
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+  clearDrop(); const t = dropTarget(e.clientX, e.clientY); if (t) t.el.classList.add('drop');
+}, { passive:false });
+function endDrag(e, cancel){
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.ghost) return;
+  suppressUntil = Date.now() + 400;
+  const t = cancel ? null : dropTarget(e.clientX, e.clientY);
+  d.ghost.remove(); d.src.classList.remove('dragging'); clearDrop();
+  if (!t) return;
+  if (t.type === 'chip') swap(d.num, t.n);
+  else if (t.type === 'card') moveTo(d.num, t.g);
+  else if (t.type === 'tray') setToday(d.num, true);
+}
+window.addEventListener('pointerup', e => endDrag(e, false));
+window.addEventListener('pointercancel', e => endDrag(e, true));
+
+el.grid.addEventListener('click', e => {
+  if (Date.now() < suppressUntil) return;
+  const chip = e.target.closest('.chip'), card = e.target.closest('.card');
+  if (chip){
+    const n = +chip.dataset.n;
+    if (mode === 'lock') return toggleLock(n);
+    if (mode === 'absent') return setToday(n, true);
+    if (selected === null) selected = n;
+    else if (selected === n) selected = null;
+    else { const a = selected; selected = null; return swap(a, n); }
+    renderBoard();
+  } else if (card && selected !== null && mode === 'swap'){
+    const a = selected; selected = null; moveTo(a, +card.dataset.g); renderBoard();
+  }
+});
+el.tray.addEventListener('click', e => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  const n = +chip.dataset.n; setToday(n, false); toast(`${n}번 출석 처리`);
+});
+
+/* ============================================================
+   9. 시작
+   ============================================================ */
+Object.values(store.classes).forEach(c => { clampGroups(c); reconcile(c); });
+renderAll();
+</script>
+</body>
+</html>
