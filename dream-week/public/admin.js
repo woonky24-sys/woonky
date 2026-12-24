@@ -2,6 +2,7 @@ import { api } from './data.js';
 import { gridView, leaveAdmin, pickDay, refresh, state, swapView } from './app.js';
 import { $, button, cellBody, cellLabel, chips, dayLabel, el, keyOf, seoulDate, stamp } from './util.js';
 import { parseTsv, readTable } from './parse.js';
+import { readCapture, remember as learn } from './capture.js';
 
 const IDLE = 30 * 60 * 1000;
 const ui = { tab: 'edit', panel: null, busy: false };
@@ -144,7 +145,7 @@ export function start() {
   ['pointerdown', 'keydown', 'input', 'wheel'].forEach((e) => addEventListener(e, used, { passive: true }));
   clearInterval(timer);
   timer = setInterval(watchIdle, 15000);
-  const tabs = [['edit', '시간표 수정'], ['bulk', '공통 활동 일괄 적용'], ['paste', '엑셀 붙여넣기'], ['log', '변경 이력']];
+  const tabs = [['edit', '시간표 수정'], ['bulk', '공통 활동 일괄 적용'], ['photo', '컴시간 캡처 등록'], ['paste', '엑셀 붙여넣기'], ['log', '변경 이력']];
   const nav = el('nav', { className: 'tabs', 'aria-label': '관리자 메뉴' });
   const pick = (t) => { if (ui.busy) return; ui.tab = t; closePanel(); chips(nav, tabs, t, pick); open(); };
   box = el('main', 'adminbox');
@@ -161,7 +162,7 @@ function quit(tell) {
   leaveAdmin();
 }
 
-const TABS = { edit: editTab, bulk: bulkTab, paste: pasteTab, log: logTab };
+const TABS = { edit: editTab, bulk: bulkTab, photo: () => pasteTab(true), paste: () => pasteTab(false), log: logTab };
 let update = () => {}; // 새 데이터가 왔을 때 탭이 스스로 갱신하는 함수
 function open() { update = () => {}; box.replaceChildren(); update = TABS[ui.tab]() || (() => {}); update(); }
 export function renderAdmin() { if (box) { update(); ui.panel?.check(); } }
@@ -376,8 +377,89 @@ function bulkTab() {
   };
 }
 
-// ── 엑셀 붙여넣기 ───────────────────────────────────────
-function pasteTab() {
+// ── 컴시간 캡처 읽기 ────────────────────────────────────
+// 읽은 낱말을 사람이 확인하면 엑셀 표와 같은 모양으로 넘겨줍니다.
+function capture(onTable) {
+  const pick = el('input', { type: 'file', accept: 'image/*', hidden: true });
+  const status = el('p', { className: 'say left', role: 'status' });
+  const zone = el('div', { className: 'drop', tabIndex: 0 }, el('b', null, '캡처를 여기에 붙여 넣으세요 (Ctrl+V)'), el('span', 'hint', '그림 파일을 끌어다 놓아도 됩니다.'), button('그림 파일 고르기', () => pick.click()));
+  const review = el('div');
+  let turn = 0;
+  let read = null;
+
+  const table = () => {
+    const { classes, periods } = state.data;
+    const at = new Map(read.cells.map((c) => [`${c.period}|${c.cls}`, c.words.map((i) => read.words[i].text)]));
+    onTable([['교시', ...classes.map((c) => `2-${c}`)], ...periods.filter((p) => read.cells.some((c) => c.period === p.no))
+      .map((p) => [String(p.no), ...classes.map((c) => (at.get(`${p.no}|${c}`) || []).join('\n'))])], read);
+  };
+  const show = () => {
+    const words = read.words.map((w, i) => ({ w, i })).sort((a, b) => a.w.sure - b.w.sure || a.w.line - b.w.line || a.w.text.localeCompare(b.w.text, 'ko'));
+    const left = el('p', 'hint');
+    const count = () => { const n = read.words.filter((w) => !w.sure).length; left.textContent = n ? `노란색 "확인 필요" ${n}개를 먼저 봐 주세요. 그림과 글자가 다르면 고치고, 같으면 "맞음"을 누르세요.` : '모두 확인했습니다. 그림과 글자가 같은지 한 번 훑어봐 주세요.'; };
+    const card = ({ w }) => {
+      const f = field(`${['과목', '교사', '장소'][w.line]} · ${w.count}칸`, w.text);
+      w.image.setAttribute('role', 'img');
+      w.image.setAttribute('aria-label', '캡처에서 잘라 낸 글자');
+      const flag = el('span', 'tag k', '확인 필요');
+      const okay = button('맞음', () => { w.sure = true; paint(); }, 'small');
+      const node = el('div', 'word', w.image, f.node, el('div', 'row', flag, okay));
+      const paint = () => { node.classList.toggle('doubt', !w.sure); flag.hidden = okay.hidden = w.sure; count(); };
+      f.input.oninput = () => { w.text = f.value; w.edited = true; table(); };
+      f.input.onchange = () => { if (w.text) { w.sure = true; paint(); } };
+      paint();
+      return node;
+    };
+    review.replaceChildren(el('div', 'card', el('h2', null, `읽은 낱말 확인 (${words.length}개)`), left,
+      hint('같은 낱말은 한 번만 고치면 모든 칸에 적용됩니다.'), el('div', 'words', words.map(card))));
+    count();
+    table();
+  };
+  const take = async (file) => {
+    if (!file) return;
+    const mine = ++turn;
+    const { data } = state;
+    read = null;
+    review.replaceChildren();
+    onTable(null);
+    status.classList.remove('bad');
+    try {
+      const got = await readCapture(file, {
+        classes: data.classes, periods: data.periods, days: data.days,
+        subjects: [...new Set(data.lessons.map((l) => l.subject))], teachers: [...new Set(data.lessons.map((l) => l.teacher).filter(Boolean))],
+      }, (t) => { if (mine === turn) status.textContent = t; });
+      if (mine !== turn || !zone.isConnected) return;
+      read = got;
+      const n = got.cells.filter((c) => c.words.length).length;
+      status.textContent = `${n}칸을 읽었습니다. ${got.day ? `제목에서 ${dayLabel(got.day)}을 찾아 날짜를 맞췄습니다.` : '제목에서 날짜를 찾지 못했습니다. 날짜를 직접 골라 주세요.'}`;
+      show();
+    } catch (e) {
+      if (mine !== turn) return;
+      console.error(e);
+      status.classList.add('bad');
+      status.textContent = /[가-힣]/.test(e?.message) ? e.message : '캡처를 읽지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    }
+  };
+  const imageOf = (t) => [...(t?.files || [])].find((f) => f.type.startsWith('image/'));
+  pick.onchange = () => { take(pick.files[0]); pick.value = ''; };
+  const onPaste = (e) => {
+    if (!zone.isConnected) { document.removeEventListener('paste', onPaste); return; }
+    const f = imageOf(e.clipboardData);
+    if (f) { e.preventDefault(); take(f); }
+  };
+  document.addEventListener('paste', onPaste);
+  zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
+  zone.ondragleave = () => zone.classList.remove('over');
+  zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove('over'); take(imageOf(e.dataTransfer)); };
+  return {
+    node: el('div', null, zone, pick, status), review,
+    doubts: () => (read ? read.words.filter((w) => !w.sure || !w.text).length : 0),
+    done: () => { learn(read.words); read = null; review.replaceChildren(); status.textContent = ''; },
+  };
+}
+
+// ── 표 등록 (컴시간 캡처, 엑셀 붙여넣기) ────────────────
+function pasteTab(photo) {
   let kind = 'lessons';
   let date = state.date;
   let rows = null; // 붙여 넣은 표
@@ -409,9 +491,19 @@ function pasteTab() {
     setTimeout(read);
   };
   area.oninput = () => read();
+  const cap = photo && capture((t, got) => {
+    if (got?.day && !got.placed) { date = got.day; got.placed = true; }
+    rows = t;
+    update();
+  });
   const read = () => { rows = area.value.trim() ? parseTsv(area.value) : null; update(); };
 
-  box.append(
+  if (photo) box.append(
+    el('div', 'card', el('h2', null, '1. 컴시간 알리미 캡처를 넣어 주세요'),
+      hint('왼쪽 교시 줄부터 마지막 반까지 모두 보이게 캡처해 주세요. 제목의 날짜(예: 수(30일))까지 넣으면 날짜도 자동으로 맞춥니다.'),
+      hint('그림은 이 기기 안에서만 읽으며 인터넷으로 보내거나 저장하지 않습니다.'), cap.node,
+      el('h2', null, '2. 어느 날짜의 시간표인가요?'), days), cap.review, placeBox, out);
+  else box.append(
     el('div', 'card', el('h2', null, '1. 무엇을 등록할까요?'), kinds, el('h2', null, '2. 어느 날짜인가요?'), days,
       el('h2', null, '3. 표를 붙여 넣어 주세요'),
       hint('컴시간 알리미처럼 위쪽에 학급, 왼쪽에 교시가 있는 표를 제목 줄까지 복사해 주세요. 칸 안은 "과목 교사 장소" 순서입니다. 이름에 띄어쓰기가 있으면 "과목 / 교사 / 장소"처럼 빗금으로 나눠 주세요.'),
@@ -452,16 +544,18 @@ function pasteTab() {
     const byKey = new Map(list.map((c) => [keyOf(c), c]));
     const dates = [...new Set(cells.map((c) => c.date))].sort();
     const go = button(work ? `${work}칸 등록하기` : '새로 등록할 칸이 없습니다', async () => {
+      const left = photo ? cap.doubts() : 0;
+      if (left && !await ask('아직 확인하지 않은 낱말이 있습니다', `"확인 필요" ${left}개를 읽은 그대로 등록합니다. 잘못 읽은 이름이 시간표에 나올 수 있습니다.`, '그대로 등록')) return;
       const key = lesson ? (c) => ({ subject: c.name, teacher: c.who }) : (c) => ({ name: c.name, leader: c.who });
       const ok = await send(lesson ? 'import_lessons' : 'import_activities', {
         rows: list.map((c) => ({ date: c.date, cls: c.cls, period: c.period, place: c.place, ...key(c) })), mark: mark.input.checked && isToday(list),
       }, (r) => `${r.count}칸을 등록했습니다.`);
-      if (ok) { area.value = ''; rows = null; state.date = date; state.picked = true; update(); }
+      if (ok) { if (photo) cap.done(); area.value = ''; rows = null; state.date = date; state.picked = true; update(); }
     }, 'main big');
     go.disabled = !work;
 
     out.replaceChildren(
-      el('h2', null, `4. 확인: ${filled.length}칸을 읽었습니다${changed ? ` (그중 ${changed}칸은 기존 내용이 바뀝니다)` : ''}`),
+      el('h2', null, `${photo ? 3 : 4}. 확인: ${filled.length}칸을 읽었습니다${changed ? ` (그중 ${changed}칸은 기존 내용이 바뀝니다)` : ''}`),
       ...(problems.length ? [el('ul', 'problems', problems.slice(0, 10).map((t) => el('li', null, t)), problems.length > 10 && el('li', null, `그 밖에 ${problems.length - 10}건`))] : []),
       ...dates.map((d) => el('div', 'pv', el('h3', null, dayLabel(d)), el('div', 'wrap', el('table', { className: 'mini wide' },
         el('thead', null, el('tr', null, el('th', null, '교시'), data.classes.map((c) => el('th', { scope: 'col' }, `2-${c}`)))),

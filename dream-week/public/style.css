@@ -243,3 +243,19 @@ dialog h2 { margin: 0 0 8px; font-size: 24px; }
   .cols { grid-template-columns: minmax(0, 1fr); }
   .tabs button { padding: 0 10px; font-size: 15px; }
 }
+
+/* 컴시간 캡처 등록 */
+.card .hint { margin: 6px 0; }
+.drop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 22px 18px; border: 2px dashed #6d7b99; border-radius: 12px; background: #fff; }
+.drop.over { background: #e4ecfb; border-style: solid; }
+.say.left { text-align: left; margin: 10px 0 4px; min-height: 1.5em; color: inherit; font-weight: 700; }
+.say.left.bad { color: #b3123f; }
+.words { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.word { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #ccd3e0; border-radius: 10px; background: #fff; }
+.word.doubt { border: 2px solid #c47a00; background: #fff6e0; }
+.word canvas { height: 40px; width: auto; max-width: 100%; align-self: flex-start; object-fit: contain; border-radius: 4px; }
+.word .field { display: block; margin: 0; }
+.word .field label { display: block; font-size: 13px; margin-bottom: 3px; }
+.word .field input { width: 100%; box-sizing: border-box; }
+.word .row { align-items: center; justify-content: space-between; }
+.word [hidden] { display: none; }
