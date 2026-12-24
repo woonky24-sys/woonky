@@ -77,7 +77,7 @@ export function askPin() {
         const left = Math.ceil((until - Date.now()) / 1000);
         if (!d.isConnected) return;
         if (left <= 0) { say.textContent = '이제 다시 입력할 수 있습니다.'; until = 0; return; }
-        say.textContent = `5회 연속 틀려 입력이 제한되었습니다. ${Math.floor(left / 60)}분 ${left % 60}초 뒤에 다시 입력해 주세요.`;
+        say.textContent = `비밀번호 오류가 많아 입력이 제한되었습니다. ${Math.floor(left / 60)}분 ${left % 60}초 뒤에 다시 입력해 주세요.`;
         setTimeout(tick, 1000);
       };
       tick();

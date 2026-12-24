@@ -282,17 +282,28 @@ create function public.admin_history() returns jsonb language sql stable set sea
 $$;
 
 -- 비밀번호 5회 연속 실패 → 10분 제한. 제한 중에는 맞는 번호도 거절합니다.
+-- 인터넷 주소별로 5회 연속, 전체로는 10분 안에 20회 틀리면 10분간 막습니다.
 create function public.login_attempt(p_key text, p_ok boolean) returns jsonb language plpgsql set search_path = '' as $$
-declare g public.login_guard;
+declare g public.login_guard; t public.login_guard;
 begin
-  delete from public.login_guard where updated_at < now() - interval '1 day';
+  -- 전체 횟수 행. updated_at은 10분을 세기 시작한 때입니다.
+  insert into public.login_guard (key) values ('all') on conflict (key) do update set key = excluded.key returning * into t;
+  delete from public.login_guard where key <> 'all' and updated_at < now() - interval '1 day';
   insert into public.login_guard (key) values (p_key) on conflict (key) do update set updated_at = now() returning * into g;
-  if g.locked_until > now() then
-    return jsonb_build_object('ok', false, 'locked', ceil(extract(epoch from g.locked_until - now())));
+  if greatest(g.locked_until, t.locked_until) > now() then
+    return jsonb_build_object('ok', false, 'locked', ceil(extract(epoch from greatest(g.locked_until, t.locked_until) - now())));
   end if;
   if p_ok then
     delete from public.login_guard where key = p_key;
     return jsonb_build_object('ok', true);
+  end if;
+  if t.locked_until is not null or t.updated_at < now() - interval '10 minutes' then
+    update public.login_guard set fails = 1, locked_until = null, updated_at = now() where key = 'all';
+  elsif t.fails + 1 >= 20 then
+    update public.login_guard set fails = 0, locked_until = now() + interval '10 minutes' where key = 'all';
+    return jsonb_build_object('ok', false, 'locked', 600);
+  else
+    update public.login_guard set fails = t.fails + 1 where key = 'all';
   end if;
   if g.fails + 1 >= 5 then
     update public.login_guard set fails = 0, locked_until = now() + interval '10 minutes' where key = p_key;

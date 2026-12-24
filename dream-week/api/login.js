@@ -9,7 +9,7 @@ export async function POST(request) {
   try {
     const r = await rpc(cfg, 'login_attempt', { p_key: clientKey(cfg, request), p_ok: same(pin, cfg.pin) });
     if (r.ok) return json(200, { ok: true }, { 'set-cookie': sessionCookie(cfg) });
-    if (r.locked) return json(429, { error: '5회 연속 틀려 입력이 제한되었습니다.', locked: r.locked });
+    if (r.locked) return json(429, { error: '비밀번호 오류가 많아 입력이 제한되었습니다.', locked: r.locked });
     return json(401, { error: `비밀번호가 맞지 않습니다. ${r.left}회 더 틀리면 10분간 입력할 수 없습니다.` });
   } catch {
     return json(502, { error: '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' });
