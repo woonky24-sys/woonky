@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>2학년 꿈끼 탐색주간 시간표</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 id="title">2학년 꿈끼 탐색주간 시간표</h1>
+    <p id="updated" aria-live="polite">불러오는 중입니다.</p>
+  </div>
+  <button type="button" id="tvBtn" hidden>TV 화면으로 보기</button>
+</header>
+<p id="offline" class="offline" role="alert" hidden>연결이 끊겼습니다. 다시 연결되면 최신 시간표를 자동으로 불러옵니다.</p>
+<nav class="pick" aria-label="날짜와 학급 선택">
+  <div id="days" class="row" role="group" aria-label="날짜"></div>
+  <div id="classes" class="row" role="group" aria-label="학급"></div>
+  <div class="phone">
+    <select id="daySel" aria-label="날짜"></select>
+    <select id="classSel" aria-label="학급"></select>
+  </div>
+  <p class="legend">
+    <span><b class="tag g">교과</b>과목, 교사, 장소</span>
+    <span><b class="tag k">꿈끼</b>활동명, 담당자, 장소</span>
+    <span><b class="tag c">당일 변경</b>그날 바뀐 내용</span>
+  </p>
+  <p id="note" class="note" hidden></p>
+</nav>
+<main id="view"></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
