@@ -7,17 +7,17 @@ const opt = { days, classes: Array.from({ length: 12 }, (_, i) => i + 1), period
 const pick = (r, cls, period) => r.cells.find((c) => c.cls === cls && c.period === period);
 
 test('컴시간 모양: 칸 안 두 줄, 1(08:50) 교시, 위쪽 제목 줄', () => {
-  const r = readTable(parseTsv('제 2 학년 시간표\n교시\t1반\t2반\t12반\n1(08:50)\t"일본\n현정"\t"국어A\n고혜"\t"음악\n이*"\n6(14:20)\t\t\t'), opt);
+  const r = readTable(parseTsv('제 2 학년 시간표\n교시\t1반\t2반\t12반\n1(08:50)\t"일본\n가나"\t"국어A\n다라"\t"음악\n마*"\n6(14:20)\t\t\t'), opt);
   assert.equal(r.cells.length, 6);
-  assert.deepEqual(pick(r, 1, 1), { date: '2026-12-30', cls: 1, period: 1, name: '일본', who: '현정', place: '' });
-  assert.equal(pick(r, 12, 1).who, '이*');
+  assert.deepEqual(pick(r, 1, 1), { date: '2026-12-30', cls: 1, period: 1, name: '일본', who: '가나', place: '' });
+  assert.equal(pick(r, 12, 1).who, '마*');
   assert.equal(pick(r, 2, 6).name, '');
   assert.deepEqual(r.problems, []);
 });
 test('띄어쓰기·빗금 구분과 장소', () => {
-  const r = readTable(parseTsv('교시\t2-1\t2-2\n3교시\t과학 최은 과학실\t기술 가정 / 김엘 / 본관 2층'), opt);
+  const r = readTable(parseTsv('교시\t2-1\t2-2\n3교시\t과학 아자 과학실\t기술 가정 / 바사 / 본관 2층'), opt);
   assert.equal(pick(r, 1, 3).place, '과학실');
-  assert.deepEqual([pick(r, 2, 3).name, pick(r, 2, 3).who, pick(r, 2, 3).place], ['기술 가정', '김엘', '본관 2층']);
+  assert.deepEqual([pick(r, 2, 3).name, pick(r, 2, 3).who, pick(r, 2, 3).place], ['기술 가정', '바사', '본관 2층']);
 });
 test('학급이 왼쪽인 표는 돌려서 읽음', () => {
   const r = readTable(parseTsv('\t1교시\t2교시\n1반\t국어 가\t수학 나\n2반\t영어 다\t과학 라'), opt);
