@@ -143,7 +143,7 @@ function render() {
   options($('classSel'), clsItems, cls, pickCls);
 
   $('note').hidden = data.days.includes(today);
-  $('note').textContent = `오늘(${dayLabel(today)})은 탐색주간 날짜가 아닙니다. ${dayLabel(date)} 시간표를 보여 드립니다.`;
+  $('note').textContent = `오늘(${dayLabel(today)})은 시간표가 없는 날입니다. ${dayLabel(date)} 시간표를 보여 드립니다.`;
 
   // 새 내용으로 다시 그려도 보고 있던 위치를 유지합니다.
   const old = $('view').querySelector('.wrap');
